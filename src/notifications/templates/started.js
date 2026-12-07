@@ -15,8 +15,8 @@ export default {
   },
   sms({ lang, data }) {
     return lang === 'es'
-      ? `beat-SPY: ${data.competitionName} ya está activo. ¡A operar!`
-      : `beat-SPY: ${data.competitionName} is live. Time to trade.`
+      ? `beat-snp: ${data.competitionName} ya está activo. ¡A operar!`
+      : `beat-snp: ${data.competitionName} is live. Time to trade.`
   },
   inApp({ data }) {
     return { title: `${data.competitionName} is live`, body: 'Time to trade.' }

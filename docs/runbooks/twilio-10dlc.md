@@ -1,8 +1,8 @@
-# Twilio 10DLC registration — beat-SPY
+# Twilio 10DLC registration — beat-snp
 
 US carriers require A2P 10DLC registration before any application-to-person SMS
 traffic on a long-code number. This runbook captures the brand + campaign info
-beat-SPY needs to file in the Twilio console before launch.
+beat-snp needs to file in the Twilio console before launch.
 
 ## Prereqs
 
@@ -23,8 +23,8 @@ beat-SPY needs to file in the Twilio console before launch.
 
 3. **Register the campaign** (Messaging → Regulatory Compliance → Campaigns):
    - **Use case:** "Account Notifications" (primary). Add "Marketing" only if
-     marketing copy is sent — beat-SPY does not send marketing.
-   - **Description:** "beat-SPY sends transactional notifications to registered
+     marketing copy is sent — beat-snp does not send marketing.
+   - **Description:** "beat-snp sends transactional notifications to registered
      users about challenges they have opted into: start/end reminders, prize
      wins, removal from a challenge by an organizer, and consent confirmations
      for parents of under-18 users. SMS is opt-in via a settings page with a
@@ -33,17 +33,17 @@ beat-SPY needs to file in the Twilio console before launch.
      `src/notifications/templates/`:
 
      - `start-tomorrow.js`:
-       > beat-SPY: Test Cup starts tomorrow. Get your portfolio ready.
+       > beat-snp: Test Cup starts tomorrow. Get your portfolio ready.
      - `started.js`:
-       > beat-SPY: Test Cup is live. Time to trade.
+       > beat-snp: Test Cup is live. Time to trade.
      - `end-tomorrow.js`:
-       > beat-SPY: Test Cup ends tomorrow. Last chance.
+       > beat-snp: Test Cup ends tomorrow. Last chance.
      - `won-payout.js`:
        > You won $100 in Test Cup! Claim: https://beat-snp.com/payouts/abc
      - `removed.js`:
-       > beat-SPY: You've been removed from Test Cup.
+       > beat-snp: You've been removed from Test Cup.
      - SMS opt-in confirmation (from `api/profile/sms-optin.js`):
-       > You're opted in to beat-SPY texts. Reply STOP to opt out. Msg & data
+       > You're opted in to beat-snp texts. Reply STOP to opt out. Msg & data
        > rates may apply.
 
    - **Opt-in workflow:** describe the in-app SMS opt-in flow on

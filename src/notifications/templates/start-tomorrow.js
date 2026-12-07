@@ -15,7 +15,7 @@ export default {
   },
   sms({ lang, data }) {
     return lang === 'es'
-      ? `beat-SPY: ${data.competitionName} comienza mañana. Prepara tu portafolio.`
-      : `beat-SPY: ${data.competitionName} starts tomorrow. Get your portfolio ready.`
+      ? `beat-snp: ${data.competitionName} comienza mañana. Prepara tu portafolio.`
+      : `beat-snp: ${data.competitionName} starts tomorrow. Get your portfolio ready.`
   }
 }

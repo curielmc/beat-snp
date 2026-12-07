@@ -55,7 +55,7 @@
           <div class="text-xs text-base-content/50">added to return</div>
         </div>
         <div class="card bg-base-100 border border-base-300 p-4 text-center">
-          <div class="text-xs text-base-content/60 mb-1">Beat SPY by</div>
+          <div class="text-xs text-base-content/60 mb-1">Beat the S&P by</div>
           <div class="text-2xl font-bold" :class="alpha >= 0 ? 'text-success' : 'text-error'">
             {{ alpha >= 0 ? '+' : '' }}{{ alpha.toFixed(1) }}%
           </div>

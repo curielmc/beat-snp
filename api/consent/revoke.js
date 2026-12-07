@@ -42,7 +42,7 @@ function htmlPage({ title, body }) {
 <body>
   <h1>${escapeHtml(title)}</h1>
   <p>${escapeHtml(body)}</p>
-  <p style="margin-top:2rem;color:#888;font-size:0.875rem">— beat-SPY</p>
+  <p style="margin-top:2rem;color:#888;font-size:0.875rem">— beat-snp</p>
 </body>
 </html>`
 }

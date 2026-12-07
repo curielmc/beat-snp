@@ -81,7 +81,7 @@
 
           <label class="label cursor-pointer justify-start gap-2">
             <input type="checkbox" v-model="smsForm.optIn" class="checkbox checkbox-sm" :disabled="smsSaving" />
-            <span class="label-text text-sm">I agree to receive automated texts from beat-SPY at this number.</span>
+            <span class="label-text text-sm">I agree to receive automated texts from beat-snp at this number.</span>
           </label>
 
           <div v-if="smsError" class="text-error text-sm">{{ smsError }}</div>

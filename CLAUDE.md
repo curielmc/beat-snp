@@ -44,7 +44,7 @@ Design source of truth lives in `PRODUCT.md` (strategy: register=product, studen
 
 Custom DaisyUI theme in `src/style.css` (themes named `light`/`dark` so `data-theme` stays compatible):
 - **primary** = teal-cyan — actions, selection, active state.
-- **secondary** = gold — achievement only (leaderboard, wins, streaks; the "beat SPY" hook).
+- **secondary** = gold — achievement only (leaderboard, wins, streaks; the "beat the S&P" hook).
 - semantics conventional (success/error/warning/info); gain/loss must pair color with sign/arrow (color-blind a11y).
 
 Improve UI with `/impeccable <command> <target>` (critique, audit, polish, animate, delight, live). Run `/impeccable document` after token changes to refresh DESIGN.md.

@@ -16,7 +16,7 @@ export default {
   },
   sms({ lang, data }) {
     return lang === 'es'
-      ? `beat-SPY: Has sido removido de ${data.competitionName}.`
-      : `beat-SPY: You've been removed from ${data.competitionName}.`
+      ? `beat-snp: Has sido removido de ${data.competitionName}.`
+      : `beat-snp: You've been removed from ${data.competitionName}.`
   }
 }
