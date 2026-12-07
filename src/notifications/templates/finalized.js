@@ -17,8 +17,8 @@ export default {
   sms({ lang, data }) {
     const rank = data.rank != null ? `#${data.rank}` : '—'
     return lang === 'es'
-      ? `beat-SPY: ${data.competitionName} terminó. Ranking final: ${rank}.`
-      : `beat-SPY: ${data.competitionName} is complete. Final rank: ${rank}.`
+      ? `beat-snp: ${data.competitionName} terminó. Ranking final: ${rank}.`
+      : `beat-snp: ${data.competitionName} is complete. Final rank: ${rank}.`
   },
   inApp({ data }) {
     const rank = data.rank != null ? `#${data.rank}` : '—'

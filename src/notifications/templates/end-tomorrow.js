@@ -15,7 +15,7 @@ export default {
   },
   sms({ lang, data }) {
     return lang === 'es'
-      ? `beat-SPY: ${data.competitionName} termina mañana. Última oportunidad.`
-      : `beat-SPY: ${data.competitionName} ends tomorrow. Last chance.`
+      ? `beat-snp: ${data.competitionName} termina mañana. Última oportunidad.`
+      : `beat-snp: ${data.competitionName} ends tomorrow. Last chance.`
   }
 }

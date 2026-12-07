@@ -1,0 +1,10 @@
+#!/bin/bash
+# Deploy beat-snp master to serv1 (https://beat-snp.com).
+# Runs /srv/apps/beat-snp/build.sh on serv1: git pull -> build -> npm test -> migrations -> restart beatsnp-app.
+# Assumes the change is merged to master and CI/tests are green. SSH: ~/.ssh/serv1_ed25519 (or a `serv1` host alias).
+set -e
+HOST="${SERV1_HOST:-curielmc@100.106.131.41}"
+KEY="${SERV1_KEY:-$HOME/.ssh/serv1_ed25519}"
+echo "Deploying beat-snp master to serv1..."
+ssh -i "$KEY" "$HOST" "/srv/apps/beat-snp/build.sh"
+echo "✓ Deployed at $(date)"

@@ -1,4 +1,4 @@
-# Design
+# Design — beat-snp (Beat the S&P)
 
 ## Overview
 

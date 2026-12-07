@@ -9,8 +9,8 @@ export default {
         ? `Estás invitado a ${data.competitionName}`
         : `You're invited to ${data.competitionName}`,
       text: isEs
-        ? `${data.organizerName || 'Un organizador'} te invitó a ${data.competitionName} en beat-SPY. Crea tu cuenta y regístrate:\n\n${data.signupUrl || ''}`
-        : `${data.organizerName || 'An organizer'} invited you to ${data.competitionName} on beat-SPY. Sign up and register:\n\n${data.signupUrl || ''}`
+        ? `${data.organizerName || 'Un organizador'} te invitó a ${data.competitionName} en beat-snp. Crea tu cuenta y regístrate:\n\n${data.signupUrl || ''}`
+        : `${data.organizerName || 'An organizer'} invited you to ${data.competitionName} on beat-snp. Sign up and register:\n\n${data.signupUrl || ''}`
     }
   }
 }

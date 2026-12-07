@@ -1,4 +1,4 @@
-# Product
+# Product — beat-snp (Beat the S&P)
 
 ## Register
 
@@ -10,7 +10,7 @@ Students (high-school / college age) learning investing by competing. They join 
 
 ## Product Purpose
 
-An educational stock-trading simulator. Students manage virtual portfolios with real tickers, see attribution and performance against the S&P 500 benchmark, enter competitions, and follow a social feed — all inside a teacher-managed classroom. Success = students stay engaged (return daily, trade, compete) AND actually learn investing concepts. The benchmark framing ("beat SPY") is the core motivational hook.
+An educational stock-trading simulator. Students manage virtual portfolios with real tickers, see attribution and performance against the S&P 500 benchmark, enter competitions, and follow a social feed — all inside a teacher-managed classroom. Success = students stay engaged (return daily, trade, compete) AND actually learn investing concepts. The benchmark framing ("beat the S&P") is the core motivational hook.
 
 ## Brand Personality
 
