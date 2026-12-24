@@ -15,6 +15,7 @@ export default async function handler(req) {
 
   const ADMIN_SECRET = process.env.NEWSLETTER_ADMIN_SECRET
   let role = null
+  let userId = null
 
   if (ADMIN_SECRET && token === ADMIN_SECRET) {
     // Service-level admin access — bypass user JWT auth
@@ -25,6 +26,7 @@ export default async function handler(req) {
     })
     if (!userRes.ok) return jsonResponse({ error: 'Unauthorized' }, 401)
     const user = await userRes.json()
+    userId = user.id
 
     const profile = await sbFetch(`/profiles?id=eq.${user.id}&select=role`)
     role = profile?.[0]?.role
@@ -41,6 +43,7 @@ export default async function handler(req) {
   const cls = await sbFetch(`/classes?id=eq.${nl.class_id}&select=id,class_name,teacher_id,public_slug`)
   const klass = cls?.[0]
   if (!klass) return jsonResponse({ error: 'Class not found' }, 404)
+  if (role !== 'admin' && klass.teacher_id !== userId) return jsonResponse({ error: 'Forbidden' }, 403)
 
   const teacherProfile = await sbFetch(`/profiles?id=eq.${klass.teacher_id}&select=email`)
   const replyTo = teacherProfile?.[0]?.email || null

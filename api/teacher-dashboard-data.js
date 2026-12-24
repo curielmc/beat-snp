@@ -1,6 +1,6 @@
 export const config = { runtime: 'edge' }
 
-import { SUPABASE_URL, SUPABASE_SERVICE_KEY, sbFetch } from './_lib/supabase.js'
+import { SUPABASE_URL, SUPABASE_SERVICE_KEY, sbFetch, canManageClass } from './_lib/supabase.js'
 
 const SUPABASE_KEY = SUPABASE_SERVICE_KEY
 
@@ -50,11 +50,20 @@ export default async function handler(req) {
     })
   }
 
+  if (!(await canManageClass(user.id, role, classId))) {
+    return new Response('Forbidden', { status: 403 })
+  }
+
   try {
-    const groupIdFilter = encodeIn(groupIds)
-    const portfolios = await sbFetch(
-      `/portfolios?owner_type=eq.group&owner_id=in.(${groupIdFilter})&and=(or(hidden.eq.false,hidden.is.null),or(status.eq.active,status.is.null))&select=*`
-    )
+    // Only groups that belong to this class, whatever ids the caller sent.
+    const classGroups = await sbFetch(`/groups?class_id=eq.${classId}&select=id`)
+    const classGroupIds = new Set((classGroups || []).map(g => String(g.id)))
+    const groupIdFilter = encodeIn(groupIds.filter(id => classGroupIds.has(id)))
+    const portfolios = groupIdFilter
+      ? await sbFetch(
+        `/portfolios?owner_type=eq.group&owner_id=in.(${groupIdFilter})&and=(or(hidden.eq.false,hidden.is.null),or(status.eq.active,status.is.null))&select=*`
+      )
+      : []
 
     const memberships = await sbFetch(
       `/class_memberships?class_id=eq.${classId}&select=user_id,group_id`

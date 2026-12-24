@@ -33,7 +33,8 @@ export default async function handler(req) {
   })
   const profiles = await profileRes.json()
   const callerRole = profiles?.[0]?.role
-  const callerEmail = profiles?.[0]?.email?.toLowerCase()
+  // The verified auth email, never profiles.email (a user-writable column).
+  const callerEmail = caller.email?.toLowerCase()
 
   if (!['admin', 'teacher'].includes(callerRole) && callerEmail !== OWNER_EMAIL) {
     return jsonError(`This browser is signed in as ${caller.email || 'a student account'}, which can't use View as. If you're viewing as someone in another tab, click Back to Admin there (or sign in again).`, 403)
