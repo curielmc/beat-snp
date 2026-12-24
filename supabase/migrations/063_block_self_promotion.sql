@@ -48,3 +48,19 @@ CREATE TRIGGER guard_profile_privileges
 -- 3) reset_portfolio is SECURITY DEFINER with no ownership check and nothing in
 --    the app calls it, so no client role may execute it.
 REVOKE ALL ON FUNCTION reset_portfolio(uuid, boolean) FROM PUBLIC, anon, authenticated;
+
+-- 4) "Public profiles are readable by anyone" exposed every column (email, date
+--    of birth, parent email, newsletter token) to the anon key. Signed-out
+--    visitors get only the display columns the public pages select.
+DO $$
+DECLARE
+  cols text;
+BEGIN
+  SELECT string_agg(quote_ident(column_name), ', ') INTO cols
+    FROM information_schema.columns
+   WHERE table_schema = 'public' AND table_name = 'profiles'
+     AND column_name IN ('id', 'full_name', 'username', 'avatar_url', 'bio', 'investment_philosophy',
+                         'is_public', 'role', 'created_at', 'follower_count', 'following_count');
+  REVOKE SELECT ON public.profiles FROM anon;
+  EXECUTE format('GRANT SELECT (%s) ON public.profiles TO anon', cols);
+END $$;

@@ -1,5 +1,7 @@
 export const config = { runtime: 'edge' }
 
+import { fetchUserFromToken } from './_lib/supabase.js'
+
 const RATE_LIMIT_WINDOW_MS = 60 * 1000
 const RATE_LIMIT_MAX = 20
 const requestLog = new Map()
@@ -24,8 +26,7 @@ async function requireUser(req) {
   if (!authHeader.startsWith('Bearer ')) {
     return null
   }
-  // Simple auth: if they have a Bearer token, assume they're authenticated
-  return { id: 'authenticated' }
+  return fetchUserFromToken(authHeader.slice('Bearer '.length))
 }
 
 export default async function handler(req) {

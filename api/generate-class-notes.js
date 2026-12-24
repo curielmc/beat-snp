@@ -1,6 +1,6 @@
 export const config = { maxDuration: 60 }
 
-import { SUPABASE_URL, SUPABASE_SERVICE_KEY, sbFetch as _sbFetch } from './_lib/supabase.js'
+import { SUPABASE_URL, SUPABASE_SERVICE_KEY, sbFetch as _sbFetch, canManageClass } from './_lib/supabase.js'
 
 const SUPABASE_KEY = SUPABASE_SERVICE_KEY
 
@@ -109,6 +109,9 @@ export default async function handler(req) {
     return new Response(JSON.stringify({ error: 'class_id required' }), {
       status: 400, headers: { 'Content-Type': 'application/json' }
     })
+  }
+  if (!(await canManageClass(user.id, role, class_id))) {
+    return new Response(JSON.stringify({ error: 'Forbidden' }), { status: 403, headers: { 'Content-Type': 'application/json' } })
   }
 
   const endDate = date_end || new Date().toISOString()

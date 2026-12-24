@@ -42,6 +42,18 @@ export async function sbRpc(fn, body) {
   return res.json()
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+// Admins manage every class; a teacher only their own. The UUID check keeps a
+// caller-supplied id from adding filters to these service-key queries.
+export async function canManageClass(userId, role, classId) {
+  if (!UUID.test(String(classId))) return false
+  if (role === 'admin') return true
+  if (role !== 'teacher') return false
+  const rows = await sbFetch(`/classes?id=eq.${classId}&select=teacher_id`)
+  return rows?.[0]?.teacher_id === userId
+}
+
 export function jsonResponse(body, status = 200) {
   return new Response(JSON.stringify(body), {
     status,

@@ -1,6 +1,6 @@
 export const config = { runtime: 'edge' }
 
-import { SUPABASE_URL, SUPABASE_SERVICE_KEY, FMP_KEY, sbFetch, jsonResponse } from './_lib/supabase.js'
+import { SUPABASE_URL, SUPABASE_SERVICE_KEY, FMP_KEY, sbFetch, jsonResponse, canManageClass } from './_lib/supabase.js'
 
 const FMP_BASE = 'https://financialmodelingprep.com/api/v3'
 
@@ -68,6 +68,7 @@ export default async function handler(req) {
 
   const { class_id } = await req.json().catch(() => ({}))
   if (!class_id) return jsonResponse({ error: 'class_id required' }, 400)
+  if (!(await canManageClass(user.id, role, class_id))) return jsonResponse({ error: 'Forbidden' }, 403)
 
   try {
     // 1. Get all groups in this class
