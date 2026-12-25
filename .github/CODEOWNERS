@@ -1,0 +1,23 @@
+# Security-critical — changes surface in the weekly security digest.
+# Exact files or whole directories only. Last match wins.
+
+# Authorization / visibility
+/supabase/migrations/ @curielmc
+/api/_lib/supabase.js @curielmc
+/api/admin-users.js @curielmc
+/api/masquerade.js @curielmc
+
+# API tokens
+/api/_lib/jasper.js @curielmc
+/api/jasper/tokens.js @curielmc
+
+# Sign-in, consent tokens
+/api/consent/ @curielmc
+/src/lib/authFlow.js @curielmc
+/src/lib/supabase.js @curielmc
+/src/stores/auth.js @curielmc
+
+# Routes, and this list's own guard
+/src/router/index.js @curielmc
+/vercel.json @curielmc
+/.github/CODEOWNERS @curielmc
