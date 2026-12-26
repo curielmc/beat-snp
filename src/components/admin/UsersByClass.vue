@@ -314,15 +314,8 @@ function addPerson(cls) {
       const { error } = await supabase.from('class_memberships').insert({ class_id: cls.id, user_id: form.userId, group_id: form.groupId || null })
       if (error) return error
       // Same as joining via sign-up: every student gets a personal portfolio.
-      const { data: personal } = await supabase.from('portfolios').select('id')
-        .eq('owner_type', 'user').eq('owner_id', form.userId).limit(1)
-      if (!personal?.length) {
-        const { error: portfolioError } = await supabase.from('portfolios').insert({
-          owner_type: 'user', owner_id: form.userId, starting_cash: 100000, cash_balance: 100000, allow_reset: true
-        })
-        return portfolioError
-      }
-      return null
+      const { error: portfolioError } = await supabase.rpc('ensure_personal_portfolio', { p_user_id: form.userId })
+      return portfolioError
     }
   run(async () => {
     const error = await action()

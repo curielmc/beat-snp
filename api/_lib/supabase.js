@@ -1,7 +1,8 @@
 export const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL
 export const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY
 export const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY
-export const FMP_KEY = process.env.VITE_FMP_API_KEY
+// FMP_API_KEY is the preferred name; the older VITE_ name is still read.
+export const FMP_KEY = process.env.FMP_API_KEY || process.env.VITE_FMP_API_KEY
 
 export async function sbFetch(path, options = {}) {
   const res = await fetch(`${SUPABASE_URL}/rest/v1${path}`, {

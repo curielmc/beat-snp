@@ -41,63 +41,25 @@ export const useCompetitionsStore = defineStore('competitions', () => {
     return activeCompetition.value
   }
 
+  // The server applies the registration rules and creates the portfolio.
   async function registerForCompetition(competitionId, thesis = null) {
     if (!auth.currentUser) return { error: 'Not logged in' }
-
-    // Get competition details for starting cash
     const { data: comp } = await supabase
       .from('competitions')
-      .select('*')
+      .select('slug')
       .eq('id', competitionId)
       .single()
     if (!comp) return { error: 'Competition not found' }
-    if (comp.status !== 'registration') return { error: 'Registration is not open' }
 
-    // Check if thesis is required
-    if (comp.rules?.require_thesis && !thesis?.trim()) {
-      return { error: 'A thesis is required to enter this competition' }
-    }
-
-    // Check if already registered
-    const { data: existing } = await supabase
-      .from('competition_entries')
-      .select('id')
-      .eq('competition_id', competitionId)
-      .eq('user_id', auth.currentUser.id)
-      .maybeSingle()
-    if (existing) return { error: 'Already registered' }
-
-    // Create dedicated portfolio
-    const { data: portfolio, error: pError } = await supabase
-      .from('portfolios')
-      .insert({
-        owner_type: 'competition',
-        owner_id: auth.currentUser.id,
-        name: `${comp.name} Portfolio`,
-        starting_cash: comp.starting_cash,
-        cash_balance: comp.starting_cash,
-        benchmark_ticker: comp.benchmark_ticker,
-        is_public: comp.is_public,
-        allow_reset: false
-      })
-      .select()
-      .single()
-    if (pError) return { error: pError.message }
-
-    // Create entry
-    const { data: entry, error: eError } = await supabase
-      .from('competition_entries')
-      .insert({
-        competition_id: competitionId,
-        user_id: auth.currentUser.id,
-        portfolio_id: portfolio.id,
-        thesis: thesis?.trim() || null
-      })
-      .select()
-      .single()
-    if (eError) return { error: eError.message }
-
-    return { success: true, entry, portfolio }
+    const { data: { session } } = await supabase.auth.getSession()
+    const res = await fetch('/api/competitions/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token}` },
+      body: JSON.stringify({ slug: comp.slug, thesis: thesis?.trim() || null })
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) return { error: (data.error || 'Registration failed').replaceAll('_', ' ') }
+    return { success: true, entry: data.entry }
   }
 
   async function getCompetitionLeaderboard(competitionId) {

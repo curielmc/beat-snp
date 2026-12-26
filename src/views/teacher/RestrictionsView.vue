@@ -480,18 +480,10 @@ async function saveRenameFund(num) {
 
 async function toggleFundHidden(fund) {
   const newHidden = !fund.hidden
-  const { data: classGroups } = await supabase
-    .from('groups')
-    .select('id')
-    .eq('class_id', currentClass.value.id)
-  const groupIds = (classGroups || []).map(g => g.id)
-  if (!groupIds.length) return
-  await supabase
-    .from('portfolios')
-    .update({ hidden: newHidden })
-    .eq('owner_type', 'group')
-    .in('owner_id', groupIds)
-    .eq('fund_number', fund.fund_number)
+  const { error } = await supabase.rpc('set_class_fund_state', {
+    p_class_id: currentClass.value.id, p_fund_number: fund.fund_number, p_hidden: newHidden
+  })
+  if (error) return showSaved(`Error: ${error.message}`)
   fund.hidden = newHidden
   showSaved(newHidden ? `Fund ${fund.fund_number} hidden from leaderboard` : `Fund ${fund.fund_number} visible on leaderboard`)
 }
@@ -508,17 +500,10 @@ async function handleDeleteFund() {
     const fundNum = deleteFundNum.value
     const fundName = getFundLabel(fundNum)
 
-    await supabase
-      .from('portfolios')
-      .update({
-        status: 'closed',
-        closed_at: new Date().toISOString(),
-        hidden: true
-      })
-      .eq('owner_type', 'group')
-      .in('owner_id', classGroupIds_cache)
-      .eq('fund_number', fundNum)
-      .or('status.eq.active,status.is.null')
+    const { error } = await supabase.rpc('set_class_fund_state', {
+      p_class_id: currentClass.value.id, p_fund_number: fundNum, p_status: 'closed'
+    })
+    if (error) return showSaved(`Error: ${error.message}`)
 
     fundVisibility.value = fundVisibility.value.filter(f => f.fund_number !== fundNum)
     availableFunds.value = availableFunds.value.filter(n => n !== fundNum)
@@ -540,16 +525,10 @@ async function restoreFund(fundNum) {
   if (!classGroupIds_cache.length) return
   restoringFundNum.value = fundNum
   try {
-    await supabase
-      .from('portfolios')
-      .update({
-        status: 'active',
-        closed_at: null
-      })
-      .eq('owner_type', 'group')
-      .in('owner_id', classGroupIds_cache)
-      .eq('fund_number', fundNum)
-      .eq('status', 'closed')
+    const { error } = await supabase.rpc('set_class_fund_state', {
+      p_class_id: currentClass.value.id, p_fund_number: fundNum, p_status: 'active'
+    })
+    if (error) return showSaved(`Error: ${error.message}`)
 
     const trashed = trashedFunds.value.find(f => f.fund_number === fundNum)
     const fundName = trashed?.fund_name || `Fund ${fundNum}`

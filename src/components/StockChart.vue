@@ -27,6 +27,7 @@
 </template>
 
 <script setup>
+import { fmpFetch } from '../services/fmpApi'
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { createChart, LineSeries, AreaSeries } from 'lightweight-charts'
 import { themeColors, gainLoss, withAlpha } from '../lib/chartTheme'
@@ -38,8 +39,6 @@ const props = defineProps({
   changePct: { type: Number, default: 0 },
   isPositive: { type: Boolean, default: true }
 })
-
-const FMP_KEY = import.meta.env.VITE_FMP_API_KEY
 
 const chartEl = ref(null)
 let chart = null
@@ -85,15 +84,14 @@ async function fetchData(period) {
   let url = ''
 
   if (period === '1D') {
-    url = `https://financialmodelingprep.com/api/v3/historical-chart/5min/${props.ticker}?apikey=${FMP_KEY}`
+    url = `/historical-chart/5min/${props.ticker}`
   } else {
     const days = { '1W': 7, '1M': 30, '3M': 90, '1Y': 365, '5Y': 1825 }
     const from = new Date(now - days[period] * 86400000).toISOString().split('T')[0]
-    url = `https://financialmodelingprep.com/api/v3/historical-price-full/${props.ticker}?from=${from}&apikey=${FMP_KEY}`
+    url = `/historical-price-full/${props.ticker}?from=${from}`
   }
 
-  const res = await fetch(url)
-  const data = await res.json()
+  const data = await fmpFetch(url)
 
   if (period === '1D') {
     const today = now.toISOString().split('T')[0]

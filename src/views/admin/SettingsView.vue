@@ -17,12 +17,7 @@
     <div class="card bg-base-100 shadow">
       <div class="card-body space-y-4">
         <h2 class="card-title text-lg">FMP API Key</h2>
-        <p class="text-sm text-base-content/60">The Financial Modeling Prep API key is set via the <code>VITE_FMP_API_KEY</code> environment variable. Update your <code>.env</code> file to change it.</p>
-        <div class="flex items-center gap-2">
-          <span class="text-sm">Status:</span>
-          <span v-if="hasFmpKey" class="badge badge-success">Configured</span>
-          <span v-else class="badge badge-warning">Not set</span>
-        </div>
+        <p class="text-sm text-base-content/60">The Financial Modeling Prep API key is held on the server (<code>FMP_API_KEY</code>) and is never sent to the browser.</p>
       </div>
     </div>
 
@@ -168,7 +163,6 @@
 import { ref, onMounted } from 'vue'
 import { supabase, getAccessToken } from '../../lib/supabase'
 
-const hasFmpKey = !!import.meta.env.VITE_FMP_API_KEY
 const defaultCash = ref(100000)
 const admins = ref([])
 const promoteEmail = ref('')

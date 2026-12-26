@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { supabase, getMasqueradeActorToken } from '../lib/supabase'
 import { useAuthStore } from './auth'
-import { getSP500Constituents } from '../services/fmpApi'
+import { fmpFetch, getSP500Constituents } from '../services/fmpApi'
 import { useMarketDataStore } from './marketData'
 import { isMarketOpen } from '../utils/marketHours'
 import { getAvailableCashForQueuedBuys } from '../lib/tradePricing'
@@ -25,6 +25,19 @@ async function serverPlaceTrade({ portfolio_id, ticker, side, dollars, rationale
   const data = await res.json()
   if (!res.ok) throw new Error(data.error || 'Trade failed')
   return data
+}
+
+// Reset and close run on the server, which prices the history snapshot itself.
+async function serverRestartPortfolio(action, portfolio_id) {
+  const { data: { session } } = await supabase.auth.getSession()
+  if (!session?.access_token) return { error: 'Not authenticated' }
+  const res = await fetch('/api/portfolio', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+    body: JSON.stringify({ action, portfolio_id })
+  })
+  const data = await res.json().catch(() => ({}))
+  return res.ok ? data : { error: data.error || 'Request failed' }
 }
 
 export const usePortfolioStore = defineStore('portfolio', () => {
@@ -368,12 +381,10 @@ export const usePortfolioStore = defineStore('portfolio', () => {
             isAllowed = allowedSymbols.includes(ticker.toUpperCase())
           }
         } else if (universe === 'dow30') {
-          const fmpKey = import.meta.env.VITE_FMP_API_KEY
-          const data = await fetch(`https://financialmodelingprep.com/api/v3/dowjones_constituent?apikey=${fmpKey}`).then(r => r.json()).catch(() => [])
+          const data = await fmpFetch('/dowjones_constituent').catch(() => [])
           isAllowed = (data || []).some(s => s.symbol?.toUpperCase() === ticker.toUpperCase())
         } else if (universe === 'nasdaq100') {
-          const fmpKey = import.meta.env.VITE_FMP_API_KEY
-          const data = await fetch(`https://financialmodelingprep.com/api/v3/nasdaq_constituent?apikey=${fmpKey}`).then(r => r.json()).catch(() => [])
+          const data = await fmpFetch('/nasdaq_constituent').catch(() => [])
           isAllowed = (data || []).some(s => s.symbol?.toUpperCase() === ticker.toUpperCase())
         }
 
@@ -787,40 +798,8 @@ export const usePortfolioStore = defineStore('portfolio', () => {
       return { error: 'Portfolio reset is not allowed' }
     }
 
-    const portfolioId = portfolio.value.id
-
-    // Snapshot current state
-    const holdingsSnapshot = holdings.value.map(h => ({
-      ticker: h.ticker, shares: Number(h.shares), avg_cost: Number(h.avg_cost),
-      currentPrice: h.currentPrice, marketValue: h.marketValue
-    }))
-    const { error: snapError } = await supabase.from('portfolio_snapshots').insert({
-      portfolio_id: portfolioId,
-      snapshot_type: 'reset',
-      cash_balance: cashBalance.value,
-      starting_cash: startingCash.value,
-      total_value: totalMarketValue.value,
-      return_pct: totalReturnPct.value,
-      holdings: holdingsSnapshot
-    })
-    if (snapError) return { error: snapError.message }
-
-    // Delete all holdings
-    await supabase.from('holdings').delete().eq('portfolio_id', portfolioId)
-    await supabase.from('benchmark_holdings').delete().eq('portfolio_id', portfolioId)
-
-    // Clear trade history for personal portfolios only
-    if (portfolio.value.owner_type === 'user') {
-      await supabase.from('trades').delete().eq('portfolio_id', portfolioId)
-      await supabase.from('benchmark_trades').delete().eq('portfolio_id', portfolioId)
-    }
-
-    // Reset cash and increment reset_count
-    const newResetCount = (portfolio.value.reset_count || 0) + 1
-    await supabase.from('portfolios').update({
-      cash_balance: STARTING_CASH,
-      reset_count: newResetCount
-    }).eq('id', portfolioId)
+    const result = await serverRestartPortfolio('reset', portfolio.value.id)
+    if (result.error) return { error: result.error }
 
     // Reload
     await loadPortfolio(portfolio.value.owner_type, portfolio.value.owner_id)
@@ -833,55 +812,13 @@ export const usePortfolioStore = defineStore('portfolio', () => {
     if (!portfolio.value) return { error: 'No portfolio' }
     if (portfolio.value.owner_type !== 'user') return { error: 'Can only close personal portfolios' }
 
-    const portfolioId = portfolio.value.id
-
-    // Snapshot current state
-    const holdingsSnapshot = holdings.value.map(h => ({
-      ticker: h.ticker, shares: Number(h.shares), avg_cost: Number(h.avg_cost),
-      currentPrice: h.currentPrice, marketValue: h.marketValue
-    }))
-    const { error: snapError } = await supabase.from('portfolio_snapshots').insert({
-      portfolio_id: portfolioId,
-      snapshot_type: 'close',
-      cash_balance: cashBalance.value,
-      starting_cash: startingCash.value,
-      total_value: totalMarketValue.value,
-      return_pct: totalReturnPct.value,
-      holdings: holdingsSnapshot
-    })
-    if (snapError) return { error: snapError.message }
-
-    // Delete holdings
-    await supabase.from('holdings').delete().eq('portfolio_id', portfolioId)
-    await supabase.from('benchmark_holdings').delete().eq('portfolio_id', portfolioId)
-
-    // Mark as closed
-    await supabase.from('portfolios').update({
-      status: 'closed',
-      closed_at: new Date().toISOString(),
-      cash_balance: 0
-    }).eq('id', portfolioId)
-
-    // Create a new active portfolio
-    const { data: newPortfolio, error: createError } = await supabase
-      .from('portfolios')
-      .insert({
-        owner_type: 'user',
-        owner_id: auth.currentUser.id,
-        name: 'My Portfolio',
-        starting_cash: STARTING_CASH,
-        cash_balance: STARTING_CASH,
-        allow_reset: true,
-        is_public: true
-      })
-      .select()
-      .single()
-    if (createError) return { error: createError.message }
+    const result = await serverRestartPortfolio('close', portfolio.value.id)
+    if (result.error) return { error: result.error }
 
     // Load the new portfolio
     await loadPortfolio('user', auth.currentUser.id)
     version.value++
-    return { success: true, newPortfolioId: newPortfolio.id }
+    return { success: true, newPortfolioId: result.new_portfolio_id }
   }
 
   // Load snapshots for a portfolio
@@ -899,19 +836,7 @@ export const usePortfolioStore = defineStore('portfolio', () => {
 
   async function createPersonalPortfolio() {
     if (!auth.currentUser) return { error: 'Not logged in' }
-    const { data, error } = await supabase
-      .from('portfolios')
-      .insert({
-        owner_type: 'user',
-        owner_id: auth.currentUser.id,
-        name: 'My Portfolio',
-        cash_balance: STARTING_CASH,
-        starting_cash: STARTING_CASH,
-        is_public: true,
-        allow_reset: true
-      })
-      .select()
-      .single()
+    const { data, error } = await supabase.rpc('ensure_personal_portfolio')
     if (error) return { error: error.message }
     portfolio.value = data
     return { success: true, portfolio: data }
@@ -1016,44 +941,6 @@ export const usePortfolioStore = defineStore('portfolio', () => {
     return data || []
   }
 
-  // Create a new fund for any owner (user or group)
-  async function createFund(ownerType, ownerId, fundName, fundThesis, fundStartingCash = 100000) {
-    if (!auth.currentUser) return { error: 'Not logged in' }
-
-    // Count existing funds for this owner
-    const { count } = await supabase
-      .from('portfolios')
-      .select('id', { count: 'exact' })
-      .eq('owner_type', ownerType)
-      .eq('owner_id', ownerId)
-      .or('status.eq.active,status.is.null')
-
-    if ((count || 0) >= MAX_FUNDS) return { error: `Maximum of ${MAX_FUNDS} funds allowed` }
-
-    const nextFundNumber = (count || 0) + 1
-
-    const { data: newPortfolio, error } = await supabase
-      .from('portfolios')
-      .insert({
-        owner_type: ownerType,
-        owner_id: ownerId,
-        cash_balance: fundStartingCash,
-        starting_cash: fundStartingCash,
-        fund_starting_cash: fundStartingCash,
-        fund_name: fundName || `Fund ${nextFundNumber}`,
-        fund_thesis: fundThesis || '',
-        fund_number: nextFundNumber,
-        status: 'active',
-        allow_reset: ownerType === 'user',
-        is_public: true
-      })
-      .select()
-      .single()
-    if (error) return { error: error.message }
-
-    return { success: true, portfolio: newPortfolio }
-  }
-
   // Load all funds for current user (personal only — kept for backward compat)
   async function loadAllFunds() {
     if (!auth.currentUser) return []
@@ -1074,7 +961,7 @@ export const usePortfolioStore = defineStore('portfolio', () => {
     setPublic, updateVisibility, updateShareHoldings, updatePortfolioMeta,
     resetPortfolio, closePortfolio, loadSnapshots, snapshots, createPersonalPortfolio,
     getLeaderboardData,
-    createFund, loadAllFunds, loadFundsForOwner,
+    loadAllFunds, loadFundsForOwner,
     loadPersonalPortfolio, loadGroupFunds, loadPendingOrders, sellAll
   }
 })

@@ -116,11 +116,8 @@ async function fetchPortfolios() {
 async function resetPortfolio(p) {
   if (!confirm(`Reset portfolio for "${p.ownerName}"? This deletes all holdings and trades.`)) return
 
-  await supabase.from('holdings').delete().eq('portfolio_id', p.id)
-  await supabase.from('trades').delete().eq('portfolio_id', p.id)
-  await supabase.from('benchmark_holdings').delete().eq('portfolio_id', p.id)
-  await supabase.from('benchmark_trades').delete().eq('portfolio_id', p.id)
-  await supabase.from('portfolios').update({ cash_balance: p.starting_cash }).eq('id', p.id)
+  const { error } = await supabase.rpc('admin_reset_portfolio', { p_portfolio_id: p.id })
+  if (error) return alert(error.message)
 
   showSuccess('Portfolio reset')
   await fetchPortfolios()
@@ -134,7 +131,8 @@ function openCashModal(p) {
 
 async function adjustCash() {
   if (!cashTarget.value) return
-  await supabase.from('portfolios').update({ cash_balance: newCashBalance.value }).eq('id', cashTarget.value.id)
+  const { error } = await supabase.rpc('admin_set_cash', { p_portfolio_id: cashTarget.value.id, p_cash: newCashBalance.value })
+  if (error) return alert(error.message)
   showCashModal.value = false
   showSuccess('Cash balance updated')
   await fetchPortfolios()
