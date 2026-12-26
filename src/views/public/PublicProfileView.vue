@@ -207,8 +207,8 @@ onMounted(async () => {
 
   // Fetch public profile
   let { data: prof } = await supabase
-    .from('profiles')
-    .select('id, full_name, username, avatar_url, bio, investment_philosophy, is_public, created_at, follower_count, following_count')
+    .from('profile_cards')
+    .select('id, full_name, username, avatar_url, bio, investment_philosophy, is_public, created_at')
     .eq('username', username)
     .eq('is_public', true)
     .maybeSingle()

@@ -999,37 +999,6 @@ export const usePortfolioStore = defineStore('portfolio', () => {
     return { portfolios: portfolios || [], holdingsMap, tradesMap }
   }
 
-  // Bulk fetch for public leaderboard (portfolio IDs already known)
-  async function getPublicLeaderboardData(portfolioIds) {
-    if (!portfolioIds.length) return { holdingsMap: {}, tradesMap: {} }
-
-    const { data: allHoldings } = await supabase
-      .from('holdings')
-      .select('*')
-      .in('portfolio_id', portfolioIds)
-
-    const { data: allTrades } = await supabase
-      .from('trades')
-      .select('*')
-      .in('portfolio_id', portfolioIds)
-      .order('executed_at', { ascending: false })
-
-    const holdingsMap = {}
-    const tradesMap = {}
-    for (const pid of portfolioIds) {
-      holdingsMap[pid] = []
-      tradesMap[pid] = []
-    }
-    for (const h of (allHoldings || [])) {
-      holdingsMap[h.portfolio_id]?.push(h)
-    }
-    for (const t of (allTrades || [])) {
-      tradesMap[t.portfolio_id]?.push(t)
-    }
-
-    return { holdingsMap, tradesMap }
-  }
-
   // Load all funds for a given owner (user or group)
   async function loadFundsForOwner(ownerType, ownerId) {
     if (!ownerId) return []
@@ -1104,7 +1073,7 @@ export const usePortfolioStore = defineStore('portfolio', () => {
     getHolding, getPortfolioValueById,
     setPublic, updateVisibility, updateShareHoldings, updatePortfolioMeta,
     resetPortfolio, closePortfolio, loadSnapshots, snapshots, createPersonalPortfolio,
-    getLeaderboardData, getPublicLeaderboardData,
+    getLeaderboardData,
     createFund, loadAllFunds, loadFundsForOwner,
     loadPersonalPortfolio, loadGroupFunds, loadPendingOrders, sellAll
   }

@@ -109,9 +109,11 @@
                 <td>
                   <select :value="user.role" class="select select-bordered select-xs" :disabled="user.is_disabled" @change="changeRole(user.id, $event.target.value)">
                     <option value="student">Student</option>
+                    <option v-if="user.role === 'pending_teacher'" value="pending_teacher">Teacher (pending)</option>
                     <option value="teacher">Teacher</option>
                     <option value="admin">Admin</option>
                   </select>
+                  <button v-if="user.role === 'pending_teacher' && !user.is_disabled" class="btn btn-warning btn-xs ml-1" @click="changeRole(user.id, 'teacher')">Approve</button>
                 </td>
                 <td class="text-sm text-base-content/60">{{ new Date(user.created_at).toLocaleDateString() }}</td>
                 <td class="flex gap-1">

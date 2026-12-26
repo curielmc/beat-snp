@@ -110,7 +110,7 @@ async function validateCode() {
     validClass.value = result
     if (result.group_mode !== 'teacher_assign') {
       loadingGroups.value = true
-      availableGroups.value = await auth.getGroupsForClass(result.id)
+      availableGroups.value = await auth.getGroupsForClassCode(result.code)
       loadingGroups.value = false
     }
   }

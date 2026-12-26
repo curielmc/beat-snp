@@ -109,6 +109,9 @@
       </div>
       <div class="p-3 sm:p-4">
         <!-- Remount the page when the active class changes so it reloads that class's data -->
+        <div v-if="auth.userType === 'pending_teacher'" role="status" class="alert alert-warning mb-4">
+          <span>Your teacher account is waiting for an administrator to approve it.</span>
+        </div>
         <RouterView :key="auth.activeClassId || 'no-class'" />
       </div>
     </div>

@@ -83,6 +83,18 @@ async function generateAIAnalysis(prompt) {
   return null
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+async function canSendTo(userId, role, ownerType, ownerId) {
+  if (!UUID.test(String(ownerId))) return false
+  if (role === 'admin') return true
+  const path = ownerType === 'group'
+    ? `/groups?id=eq.${ownerId}&select=id,classes!inner(teacher_id)&classes.teacher_id=eq.${userId}&limit=1`
+    : `/class_memberships?user_id=eq.${ownerId}&select=id,classes!inner(teacher_id)&classes.teacher_id=eq.${userId}&limit=1`
+  const rows = await sbFetch(path)
+  return Array.isArray(rows) && rows.length > 0
+}
+
 export default async function handler(req) {
   if (req.method !== 'POST') {
     return new Response('Method not allowed', { status: 405 })
@@ -110,6 +122,11 @@ export default async function handler(req) {
     return new Response(JSON.stringify({ error: 'owner_id and owner_type (user|group) required' }), {
       status: 400, headers: { 'Content-Type': 'application/json' }
     })
+  }
+
+  // Teachers act only on their own classes' students and groups.
+  if (!(await canSendTo(user.id, role, owner_type, owner_id))) {
+    return new Response('Forbidden', { status: 403 })
   }
 
   // Find the portfolio

@@ -232,7 +232,7 @@ async function loadClassData(m) {
   // Fetch teacher name
   if (m.class.teacher_id) {
     const { data } = await supabase
-      .from('profiles')
+      .from('profile_cards')
       .select('full_name')
       .eq('id', m.class.teacher_id)
       .maybeSingle()

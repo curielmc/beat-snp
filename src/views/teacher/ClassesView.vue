@@ -32,6 +32,7 @@
             </div>
           </div>
           <ClassInviteLink class="mt-2" :code="cls.code" :class-name="cls.class_name" />
+          <button class="btn btn-ghost btn-xs self-start" @click="rotateCode(cls)">New join code</button>
 
           <div v-if="expandedClass === cls.id" class="mt-4 space-y-3 border-t pt-4">
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -192,6 +193,13 @@ import ClassInviteLink from '../../components/ClassInviteLink.vue'
 import { supabase } from '../../lib/supabase'
 
 const teacher = useTeacherStore()
+
+async function rotateCode(cls) {
+  if (!window.confirm(`Replace the join code for ${cls.class_name}? The old code and invite link stop working. Current members stay.`)) return
+  const { data, error } = await supabase.rpc('rotate_class_code', { p_class_id: cls.id })
+  if (error) { window.alert(error.message); return }
+  cls.code = data
+}
 
 const loading = ref(true)
 const newCode = ref('')

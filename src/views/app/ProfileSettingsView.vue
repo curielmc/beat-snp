@@ -142,7 +142,7 @@ const form = reactive({
   bio: '',
   investment_philosophy: '',
   avatar_url: '',
-  is_public: true
+  is_public: false
 })
 const saving = ref(false)
 const error = ref('')
@@ -164,7 +164,7 @@ function loadForm() {
   form.bio = p.bio || ''
   form.investment_philosophy = p.investment_philosophy || ''
   form.avatar_url = p.avatar_url || ''
-  form.is_public = p.is_public !== false
+  form.is_public = p.is_public === true
   original = { ...form }
 }
 
