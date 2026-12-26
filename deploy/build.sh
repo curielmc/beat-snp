@@ -36,6 +36,8 @@ if [ -n "$PENDING" ]; then
     docker exec -i beatsnp-db psql -U postgres -v ON_ERROR_STOP=1 -1 < "$f"
     $DB -c "insert into supabase_migrations.schema_migrations(version,name) values ('$v','$n')" >/dev/null
   done
+  # PostgREST caches the schema; without this, new functions and views 404.
+  $DB -c "notify pgrst, 'reload schema'" >/dev/null
 else
   echo "no new migrations"
 fi
