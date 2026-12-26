@@ -5,6 +5,7 @@ import { SUPABASE_URL, SUPABASE_SERVICE_KEY, FMP_KEY, sbFetch, jsonResponse, fet
 import { OWNER_EMAIL } from './_lib/constants.js'
 import { assertTickerAllowed, UniverseError } from '../src/lib/competitionUniverse.js'
 import { loadSpyConstituentsAsOf } from '../src/lib/spyConstituents.js'
+import { fundRestrictions, needsProfiles, checkBuy, checkSell, UNIVERSE_LABELS } from './_lib/tradeRules.js'
 
 async function loadCompetitionForPortfolio(portfolioId) {
   const rows = await sbFetch(
@@ -30,8 +31,60 @@ async function fetchLivePrice(ticker) {
 }
 
 async function loadPortfolio(portfolioId) {
-  const data = await sbFetch(`/portfolios?id=eq.${portfolioId}&select=id,owner_type,owner_id&limit=1`)
+  const data = await sbFetch(`/portfolios?id=eq.${portfolioId}&select=id,owner_type,owner_id,fund_number,cash_balance,benchmark_ticker&limit=1`)
   return data?.[0] || null
+}
+
+async function fmpList(path) {
+  if (!FMP_KEY) return []
+  try {
+    const data = await fetch(`https://financialmodelingprep.com/api/v3${path}?apikey=${FMP_KEY}`).then(r => r.json())
+    return Array.isArray(data) ? data : []
+  } catch {
+    return []
+  }
+}
+
+async function inUniverse(universe, ticker) {
+  if (universe === 'sp500') {
+    const local = await sbFetch(`/sp500_constituents?symbol=eq.${ticker}&select=symbol&limit=1`)
+    if (local?.length) return true
+  }
+  const path = { sp500: '/sp500_constituent', dow30: '/dowjones_constituent', nasdaq100: '/nasdaq_constituent' }[universe]
+  return !!path && (await fmpList(path)).some(s => s.symbol?.toUpperCase() === ticker)
+}
+
+// The class's limits for a group fund. Returns the refusal message or null.
+async function classRuleViolation(portfolio, ticker, side, dollars, price) {
+  if (portfolio.owner_type !== 'group') return null
+  const groups = await sbFetch(`/groups?id=eq.${portfolio.owner_id}&select=classes(restrictions)&limit=1`)
+  const restrictions = fundRestrictions(groups?.[0]?.classes?.restrictions, portfolio.fund_number)
+
+  if (side === 'buy') {
+    const universe = restrictions.universe || 'sp500'
+    if (universe !== 'any' && !(await inUniverse(universe, ticker))) {
+      const label = UNIVERSE_LABELS[universe] || universe
+      return `${ticker} is not in the ${label}. Your class is restricted to ${label} stocks only.`
+    }
+  }
+
+  const holdings = await sbFetch(`/holdings?portfolio_id=eq.${portfolio.id}&select=ticker,shares,avg_cost`)
+  const symbols = [...new Set([...holdings.map(h => h.ticker), ticker])]
+  const list = symbols.map(encodeURIComponent).join(',')
+  const wantProfiles = needsProfiles(restrictions, side) || (side === 'buy' && restrictions.requireDividends)
+  const profiles = wantProfiles
+    ? Object.fromEntries((await fmpList(`/profile/${list}`)).map(p => [p.symbol, p]))
+    : {}
+
+  if (side === 'sell') return checkSell({ ticker, dollars, price, restrictions, holdings, profiles })
+
+  const quotes = holdings.length || restrictions.requireDividends ? await fmpList(`/quote/${list}`) : []
+  return checkBuy({
+    ticker, dollars, restrictions, holdings, profiles,
+    cash: portfolio.cash_balance,
+    prices: Object.fromEntries(quotes.map(q => [q.symbol, q.price])),
+    quote: quotes.find(q => q.symbol === ticker)
+  })
 }
 
 async function actorCanTradeForPortfolio(actorProfile, effectiveUserId, portfolioId) {
@@ -108,7 +161,7 @@ export default async function handler(req) {
     return jsonResponse({ error: 'Invalid request body' }, 400)
   }
 
-  const { portfolio_id, ticker, side, dollars, rationale, approval_code, benchmark_ticker } = body
+  const { portfolio_id, ticker, side, dollars, rationale, approval_code } = body
 
   if (!portfolio_id || !ticker || !side || !dollars) {
     return jsonResponse({ error: 'Missing required fields: portfolio_id, ticker, side, dollars' }, 400)
@@ -183,8 +236,13 @@ export default async function handler(req) {
     return jsonResponse({ error: `Could not fetch live price for ${ticker}` }, 400)
   }
 
-  // Fetch benchmark price server-side too
-  const bmTicker = benchmark_ticker || 'SPY'
+  const portfolio = await loadPortfolio(portfolio_id)
+  if (!portfolio) return jsonResponse({ error: 'Portfolio not found' }, 404)
+  const violation = await classRuleViolation(portfolio, ticker.toUpperCase(), side, dollarsNum, livePrice)
+  if (violation) return jsonResponse({ error: violation }, 422)
+
+  // Fetch benchmark price server-side too, for the portfolio's own benchmark
+  const bmTicker = portfolio.benchmark_ticker || 'SPY'
   const bmPrice = await fetchLivePrice(bmTicker)
 
   // Call the service-only RPC after validating the actor/effective user server-side.

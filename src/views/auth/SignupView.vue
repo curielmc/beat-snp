@@ -418,12 +418,7 @@ async function completeSignup() {
 
   // 2. If independent user, create personal portfolio
   if (isIndependent.value) {
-    await supabase.from('portfolios').insert({
-      owner_type: 'user',
-      owner_id: auth.currentUser.id,
-      starting_cash: 100000,
-      cash_balance: 100000
-    })
+    await supabase.rpc('ensure_personal_portfolio')
     submitting.value = false
     router.push('/leaderboard')
     return

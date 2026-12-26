@@ -40,7 +40,7 @@ export default async function handler(req) {
   if (!Array.isArray(tickers) || tickers.length === 0 || tickers.length > 25) {
     return new Response(JSON.stringify({ error: 'Invalid tickers payload' }), { status: 400 })
   }
-  const FMP_KEY = process.env.VITE_FMP_API_KEY
+  const FMP_KEY = (process.env.FMP_API_KEY || process.env.VITE_FMP_API_KEY)
   const OPENROUTER_KEY = process.env.OPENROUTER_API_KEY
   const ANTHROPIC_KEY = process.env.ANTHROPIC_KEY
   const GROK_KEY = process.env.GROK_API_KEY

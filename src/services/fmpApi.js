@@ -1,10 +1,11 @@
-const FMP_BASE = 'https://financialmodelingprep.com/api/v3'
-const FMP_KEY = import.meta.env.VITE_FMP_API_KEY
+import { supabase } from '../lib/supabase'
 
-async function fmpFetch(endpoint) {
-  const separator = endpoint.includes('?') ? '&' : '?'
-  const url = `${FMP_BASE}${endpoint}${separator}apikey=${FMP_KEY}`
-  const res = await fetch(url)
+// All market data goes through /api/fmp; the FMP key stays on the server.
+export async function fmpFetch(endpoint) {
+  const { data: { session } } = await supabase.auth.getSession()
+  const res = await fetch(`/api/fmp?path=${encodeURIComponent(endpoint)}`, {
+    headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}
+  })
   if (!res.ok) throw new Error(`FMP API error: ${res.status}`)
   return res.json()
 }

@@ -298,48 +298,14 @@ async function handleResetClass() {
   try {
     const classId = resetClass.value.id
 
-    // Get all groups for this class
+    // Clear and retire the class's group funds while the groups still exist
     const { data: groupData } = await supabase
       .from('groups')
       .select('id')
       .eq('class_id', classId)
-    const groupIds = (groupData || []).map(g => g.id)
-
-    // Delete group portfolios + their holdings
-    if (groupIds.length > 0) {
-      const { data: portfolios } = await supabase
-        .from('portfolios')
-        .select('id')
-        .eq('owner_type', 'group')
-        .in('owner_id', groupIds)
-      const portfolioIds = (portfolios || []).map(p => p.id)
-
-      if (portfolioIds.length > 0) {
-        await supabase.from('holdings').delete().in('portfolio_id', portfolioIds)
-        await supabase.from('portfolios').delete().in('id', portfolioIds)
-      }
-    }
-
-    // Get memberships to find student user IDs for personal portfolios
-    const { data: memberships } = await supabase
-      .from('class_memberships')
-      .select('user_id')
-      .eq('class_id', classId)
-    const userIds = (memberships || []).map(m => m.user_id)
-
-    // Delete personal portfolios + holdings for these students
-    if (userIds.length > 0) {
-      const { data: userPortfolios } = await supabase
-        .from('portfolios')
-        .select('id')
-        .eq('owner_type', 'user')
-        .in('owner_id', userIds)
-      const userPortfolioIds = (userPortfolios || []).map(p => p.id)
-
-      if (userPortfolioIds.length > 0) {
-        await supabase.from('holdings').delete().in('portfolio_id', userPortfolioIds)
-        await supabase.from('portfolios').delete().in('id', userPortfolioIds)
-      }
+    for (const group of groupData || []) {
+      const { error: retireError } = await supabase.rpc('retire_group_portfolios', { p_group_id: group.id })
+      if (retireError) return alert(retireError.message)
     }
 
     // Delete memberships

@@ -256,6 +256,7 @@
 </template>
 
 <script setup>
+import { fmpFetch } from '../../services/fmpApi'
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { usePortfolioStore } from '../../stores/portfolio'
@@ -369,9 +370,7 @@ async function loadDailyAttribution() {
   }
 
   const all = [...new Set([...tickers, 'SPY'])]
-  const FMP_KEY = import.meta.env.VITE_FMP_API_KEY
-  const res = await fetch(`https://financialmodelingprep.com/api/v3/quote/${all.join(',')}?apikey=${FMP_KEY}`)
-  const quotes = await res.json()
+  const quotes = await fmpFetch(`/quote/${all.join(',')}`)
 
   const prevMap = {}
   const curMap = {}

@@ -48,6 +48,10 @@ export default async function handler(req) {
   const comp = comps?.[0]
   if (!comp) return jsonResponse({ error: 'not_found' }, 404)
 
+  if (comp.rules?.require_thesis && !String(thesis || '').trim()) {
+    return jsonResponse({ error: 'thesis_required' }, 422)
+  }
+
   // 1. Status gating
   const okStatus = comp.status === 'registration' || (comp.status === 'active' && comp.late_join_allowed)
   if (!okStatus) return jsonResponse({ error: 'registration_closed' }, 422)
@@ -142,7 +146,7 @@ export default async function handler(req) {
     headers: authHeaders({ Prefer: 'return=representation' }),
     body: JSON.stringify({
       owner_type: 'competition',
-      owner_id: comp.id,
+      owner_id: profile.id, // the trade rules require the entrant to own it
       name: `${comp.name} — ${profile.full_name || profile.email}`,
       starting_cash: comp.starting_cash,
       cash_balance: comp.starting_cash,

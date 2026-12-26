@@ -782,17 +782,11 @@ async function handleDeleteGroup() {
       .update({ group_id: null })
       .eq('group_id', groupId)
 
-    // Delete group portfolio + holdings
-    const { data: portfolio } = await supabase
-      .from('portfolios')
-      .select('id')
-      .eq('owner_type', 'group')
-      .eq('owner_id', groupId)
-      .maybeSingle()
-
-    if (portfolio) {
-      await supabase.from('holdings').delete().eq('portfolio_id', portfolio.id)
-      await supabase.from('portfolios').delete().eq('id', portfolio.id)
+    // Clear the group's holdings and retire its funds
+    const { error: retireError } = await supabase.rpc('retire_group_portfolios', { p_group_id: groupId })
+    if (retireError) {
+      awardSuccess.value = `Error: ${retireError.message}`
+      return
     }
 
     // Delete the group
@@ -834,14 +828,13 @@ async function loadClassFunds() {
 
 async function toggleFundVisibility(fund) {
   const newHidden = !fund.hidden
-  const groupIds = rankedGroups.value.map(g => g.id)
-  if (!groupIds.length) return
-  await supabase
-    .from('portfolios')
-    .update({ hidden: newHidden })
-    .eq('owner_type', 'group')
-    .in('owner_id', groupIds)
-    .eq('fund_number', fund.fund_number)
+  const { error } = await supabase.rpc('set_class_fund_state', {
+    p_class_id: currentClass.value.id, p_fund_number: fund.fund_number, p_hidden: newHidden
+  })
+  if (error) {
+    awardSuccess.value = `Error: ${error.message}`
+    return
+  }
   fund.hidden = newHidden
   awardSuccess.value = newHidden
     ? `"${fund.fund_name || 'Fund ' + fund.fund_number}" hidden from leaderboard`
@@ -961,26 +954,15 @@ async function confirmAward() {
   const finalAmount = awardType.value === "subtract" ? -awardAmount.value : awardAmount.value
 
   if (awardTargetId.value) {
-    // Award to a specific student fund — adjust both cash and starting_cash
-    const { data: fundData } = await supabase
-      .from('portfolios')
-      .select('cash_balance, starting_cash')
-      .eq('id', awardTargetId.value)
-      .single()
-    if (fundData) {
-      await supabase
-        .from('portfolios')
-        .update({
-          cash_balance: Number(fundData.cash_balance) + finalAmount,
-          starting_cash: (Number(fundData.starting_cash) || 100000) + finalAmount
-        })
-        .eq('id', awardTargetId.value)
-    }
-    awardSuccess.value = `${awardType.value === 'add' ? 'Added' : 'Subtracted'} $${awardAmount.value.toLocaleString()} ${awardType.value === 'add' ? 'to' : 'from'} student fund!`
+    // Award to a specific student fund — cash and starting cash move together
+    const { error } = await supabase.rpc('award_cash', { p_portfolio_id: awardTargetId.value, p_amount: finalAmount })
+    awardSuccess.value = error
+      ? `Error: ${error.message}`
+      : `${awardType.value === 'add' ? 'Added' : 'Subtracted'} $${awardAmount.value.toLocaleString()} ${awardType.value === 'add' ? 'to' : 'from'} student fund!`
   } else {
     // Award to group portfolio
-    await teacher.awardBonusCash(awardGroupId.value, finalAmount)
-    awardSuccess.value = `${awardType.value === 'add' ? 'Added' : 'Subtracted'} $${awardAmount.value.toLocaleString()} ${awardType.value === 'add' ? 'to' : 'from'} ${awardGroupName.value}!`
+    const result = await teacher.awardBonusCash(awardGroupId.value, finalAmount)
+    awardSuccess.value = result?.error ? `Error: ${result.error}` : `${awardType.value === 'add' ? 'Added' : 'Subtracted'} $${awardAmount.value.toLocaleString()} ${awardType.value === 'add' ? 'to' : 'from'} ${awardGroupName.value}!`
   }
   showAwardModal.value = false
   await refreshGroups()

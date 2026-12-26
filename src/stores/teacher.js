@@ -341,19 +341,8 @@ export const useTeacherStore = defineStore('teacher', () => {
     if (error) return { error: error.message }
     groups.value.push(data)
 
-    // Use class starting_cash
-    const cls = classes.value.find(c => c.id === classId)
-    const cash = cls?.starting_cash || 100000
-    const allowReset = cls?.allow_reset || false
-
-    await supabase.from('portfolios').insert({
-      owner_type: 'group',
-      owner_id: data.id,
-      starting_cash: cash,
-      cash_balance: cash,
-      fund_starting_cash: cash,
-      allow_reset: allowReset
-    })
+    const { error: portfolioError } = await supabase.rpc('ensure_group_portfolio', { p_group_id: data.id })
+    if (portfolioError) return { error: portfolioError.message }
 
     return { group: data }
   }
@@ -371,59 +360,11 @@ export const useTeacherStore = defineStore('teacher', () => {
 
     let updatedGroupFunds = 0
     if (settings.starting_cash != null) {
-      const nextStartingCash = Number(settings.starting_cash)
-      if (Number.isFinite(nextStartingCash) && nextStartingCash > 0) {
-        const { data: classGroups, error: groupsError } = await supabase
-          .from('groups')
-          .select('id')
-          .eq('class_id', classId)
-
-        if (groupsError) return { error: groupsError.message }
-
-        const groupIds = (classGroups || []).map(group => group.id)
-        if (groupIds.length) {
-          const { data: portfolios, error: portfoliosError } = await supabase
-            .from('portfolios')
-            .select('id, cash_balance, starting_cash, fund_number')
-            .eq('owner_type', 'group')
-            .in('owner_id', groupIds)
-            .or('status.eq.active,status.is.null')
-
-          if (portfoliosError) return { error: portfoliosError.message }
-
-          const basePortfolios = (portfolios || []).filter(portfolio => (portfolio.fund_number || 1) === 1)
-          const untouchedPortfolioIds = basePortfolios
-            .filter(portfolio => Number(portfolio.cash_balance) === Number(portfolio.starting_cash))
-            .map(portfolio => portfolio.id)
-
-          if (untouchedPortfolioIds.length) {
-            const { data: holdings, error: holdingsError } = await supabase
-              .from('holdings')
-              .select('portfolio_id')
-              .in('portfolio_id', untouchedPortfolioIds)
-
-            if (holdingsError) return { error: holdingsError.message }
-
-            const portfoliosWithHoldings = new Set((holdings || []).map(holding => holding.portfolio_id))
-            const safePortfolioIds = untouchedPortfolioIds.filter(id => !portfoliosWithHoldings.has(id))
-
-            if (safePortfolioIds.length) {
-              const { error: updatePortfoliosError } = await supabase
-                .from('portfolios')
-                .update({
-                  starting_cash: nextStartingCash,
-                  cash_balance: nextStartingCash,
-                  fund_starting_cash: nextStartingCash
-                })
-                .in('id', safePortfolioIds)
-
-              if (updatePortfoliosError) return { error: updatePortfoliosError.message }
-              updatedGroupFunds = safePortfolioIds.length
-            }
-          }
-        }
-      }
+      const { data, error: applyError } = await supabase.rpc('apply_class_starting_cash', { p_class_id: classId })
+      if (applyError) return { error: applyError.message }
+      updatedGroupFunds = data || 0
     }
+
     return { success: true, updatedGroupFunds }
   }
 
@@ -484,34 +425,10 @@ export const useTeacherStore = defineStore('teacher', () => {
 
   // Award or deduct cash (pass negative amount to deduct)
   async function awardBonusCash(groupId, amount) {
-    // Get portfolio for this group
-    const { data: pData } = await supabase
-      .from('portfolios')
-      .select('id, cash_balance, starting_cash')
-      .eq('owner_type', 'group')
-      .eq('owner_id', groupId)
-      .maybeSingle()
-
-    if (pData) {
-      // Update both cash_balance AND starting_cash so deposits/withdrawals
-      // don't inflate or deflate return calculations
-      await supabase
-        .from('portfolios')
-        .update({
-          cash_balance: pData.cash_balance + amount,
-          starting_cash: (pData.starting_cash || 100000) + amount
-        })
-        .eq('id', pData.id)
-    } else {
-      // Create portfolio if it doesn't exist
-      await supabase.from('portfolios').insert({
-        owner_type: 'group',
-        owner_id: groupId,
-        starting_cash: 100000,
-        cash_balance: 100000 + amount,
-        fund_starting_cash: 100000
-      })
-    }
+    const { data: portfolio, error: portfolioError } = await supabase.rpc('ensure_group_portfolio', { p_group_id: groupId })
+    if (portfolioError) return { error: portfolioError.message }
+    const { error } = await supabase.rpc('award_cash', { p_portfolio_id: portfolio.id, p_amount: amount })
+    if (error) return { error: error.message }
 
     // Add notification
     await supabase.from('notifications').insert({
