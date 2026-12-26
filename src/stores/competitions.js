@@ -33,7 +33,7 @@ export const useCompetitionsStore = defineStore('competitions', () => {
 
     const { data: entries } = await supabase
       .from('competition_entries')
-      .select('*, profiles:profiles(full_name, username, avatar_url)')
+      .select('*, profiles:profile_cards(full_name, username, avatar_url)')
       .eq('competition_id', id)
       .order('final_rank', { ascending: true, nullsFirst: false })
 
@@ -103,7 +103,7 @@ export const useCompetitionsStore = defineStore('competitions', () => {
   async function getCompetitionLeaderboard(competitionId) {
     const { data: entries } = await supabase
       .from('competition_entries')
-      .select('*, profiles:profiles(full_name, username, avatar_url)')
+      .select('*, profiles:profile_cards(full_name, username, avatar_url)')
       .eq('competition_id', competitionId)
 
     if (!entries?.length) return []

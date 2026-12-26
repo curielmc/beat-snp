@@ -15,7 +15,7 @@ import { sbFetch, FMP_KEY } from './supabase.js'
 
 const FMP_BASE = 'https://financialmodelingprep.com/api/v3'
 
-async function fmpBatchQuotes(tickers) {
+export async function fmpBatchQuotes(tickers) {
   if (!tickers.length || !FMP_KEY) return {}
   const csv = tickers.join(',')
   const res = await fetch(`${FMP_BASE}/quote/${csv}?apikey=${FMP_KEY}`).catch(() => null)

@@ -219,7 +219,7 @@ export const useAuthStore = defineStore('auth', () => {
           if (profile.value.full_name === session.user.email.split('@')[0]) {
             await updateProfile({ full_name: invite.full_name })
           }
-          await joinClass(invite.class_code, null, null, invite.id)
+          await joinClass(invite.class_code)
         }
       }
     }
@@ -425,118 +425,18 @@ export const useAuthStore = defineStore('auth', () => {
     return { profile: data }
   }
 
-  // Join a class
-  async function joinClass(classCode, groupId = null, newGroupName = null, inviteId = null) {
+  // Join a class. The database checks the code and creates the membership.
+  async function joinClass(classCode, groupId = null, newGroupName = null) {
     if (!currentUser.value) return { error: 'Not logged in' }
 
-    // Look up the class by code
-    const { data: classData, error: classError } = await supabase
-      .from('classes')
-      .select('*')
-      .eq('code', classCode.toUpperCase())
-      .single()
-    if (classError || !classData) return { error: 'Invalid class code' }
+    const { data, error } = await supabase.rpc('join_class', {
+      p_code: classCode,
+      p_group_id: groupId,
+      p_new_group_name: newGroupName
+    })
+    if (error) return { error: error.message }
 
-    // Check if email is blocked
-    const { data: blocked } = await supabase
-      .from('blocked_emails')
-      .select('id')
-      .eq('class_id', classData.id)
-      .eq('email', profile.value.email.toLowerCase())
-      .maybeSingle()
-    if (blocked) return { error: 'You have been removed from this class and cannot rejoin.' }
-
-    // Check if already a member
-    const { data: existing } = await supabase
-      .from('class_memberships')
-      .select('id')
-      .eq('user_id', currentUser.value.id)
-      .eq('class_id', classData.id)
-      .maybeSingle()
-    if (existing) return { error: 'You are already in this class.' }
-
-    let finalGroupId = null
-
-    // If invite has a group_name, look up the matching group
-    if (!groupId && !newGroupName && inviteId) {
-      const { data: inviteData } = await supabase
-        .from('class_invites')
-        .select('group_name')
-        .eq('id', inviteId)
-        .maybeSingle()
-      if (inviteData?.group_name) {
-        const { data: matchedGroup } = await supabase
-          .from('groups')
-          .select('id')
-          .eq('class_id', classData.id)
-          .ilike('name', inviteData.group_name)
-          .maybeSingle()
-        if (matchedGroup) {
-          finalGroupId = matchedGroup.id
-        }
-      }
-    }
-
-    if (!finalGroupId && classData.group_mode !== 'teacher_assign') {
-      if (newGroupName) {
-        // Create new group
-        const { data: newGroup, error: groupError } = await supabase
-          .from('groups')
-          .insert({ class_id: classData.id, name: newGroupName })
-          .select()
-          .single()
-        if (groupError) return { error: 'Failed to create group: ' + groupError.message }
-        finalGroupId = newGroup.id
-
-        // Create portfolio for the new group (use class starting_cash)
-        const classCash = classData.starting_cash || 100000
-        await supabase.from('portfolios').insert({
-          owner_type: 'group',
-          owner_id: newGroup.id,
-          starting_cash: classCash,
-          cash_balance: classCash,
-          fund_starting_cash: classCash,
-          allow_reset: classData.allow_reset || false
-        })
-      } else if (groupId) {
-        finalGroupId = groupId
-      }
-    }
-
-    // Insert class membership
-    const { error: memberError } = await supabase
-      .from('class_memberships')
-      .insert({
-        user_id: currentUser.value.id,
-        class_id: classData.id,
-        group_id: finalGroupId
-      })
-    if (memberError) return { error: 'Failed to join class: ' + memberError.message }
-
-    // Create personal portfolio for this student (every student gets $100k individual portfolio)
-    const { data: existingPersonal } = await supabase
-      .from('portfolios')
-      .select('id')
-      .eq('owner_type', 'user')
-      .eq('owner_id', currentUser.value.id)
-      .maybeSingle()
-
-    if (!existingPersonal) {
-      await supabase.from('portfolios').insert({
-        owner_type: 'user',
-        owner_id: currentUser.value.id,
-        starting_cash: 100000,
-        cash_balance: 100000,
-        allow_reset: true
-      })
-    }
-
-    // Mark invite as joined if provided
-    if (inviteId) {
-      await supabase.rpc('mark_invite_joined', { invite_id: inviteId })
-    }
-
-    return { success: true, classData, groupId: finalGroupId }
+    return { success: true, classData: { id: data.class_id }, groupId: data.group_id }
   }
 
   // Check if an email has a pending class invite
@@ -617,24 +517,12 @@ export const useAuthStore = defineStore('auth', () => {
   // Fetch any public profile by username or id (no auth needed)
   async function fetchPublicProfile(usernameOrId) {
     // Try username first
-    let { data } = await supabase
-      .from('profiles')
+    const cards = () => supabase
+      .from('profile_cards')
       .select('id, full_name, username, avatar_url, bio, investment_philosophy, is_public, role, created_at')
-      .eq('username', usernameOrId)
       .eq('is_public', true)
-      .maybeSingle()
-
-    if (!data) {
-      // Try by id
-      const result = await supabase
-        .from('profiles')
-        .select('id, full_name, username, avatar_url, bio, investment_philosophy, is_public, role, created_at')
-        .eq('id', usernameOrId)
-        .eq('is_public', true)
-        .maybeSingle()
-      data = result.data
-    }
-
+    let { data } = await cards().eq('username', usernameOrId).maybeSingle()
+    if (!data) ({ data } = await cards().eq('id', usernameOrId).maybeSingle())
     return data
   }
 

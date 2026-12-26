@@ -434,8 +434,7 @@ async function completeSignup() {
     const joinResult = await auth.joinClass(
       teacherCode.value,
       selectedGroupId.value,
-      newGroupName.value.trim() || null,
-      inviteMatch.value?.id || null
+      newGroupName.value.trim() || null
     )
 
     if (joinResult.error) {

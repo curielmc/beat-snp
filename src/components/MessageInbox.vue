@@ -334,8 +334,10 @@ async function loadMeta() {
   }
 
   // Get teacher id
-  const { data: teacher } = await supabase.from('profiles')
-    .select('id, full_name').eq('role', 'teacher').single()
+  const teacherUid = membership?.class?.teacher_id
+  const { data: teacher } = teacherUid
+    ? await supabase.from('profile_cards').select('id, full_name').eq('id', teacherUid).maybeSingle()
+    : { data: null }
   if (teacher) { teacherId.value = teacher.id; senderNames.value[teacher.id] = teacher.full_name || 'Teacher' }
 
   if (currentClassId.value) {
