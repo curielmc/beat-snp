@@ -21,8 +21,10 @@ export function scoreRows(portfolios, holdings, profiles, groups, prices) {
     const prof = p.owner_type === 'group' ? null : person.get(p.owner_id)
     const start = Number(p.starting_cash)
     const total = (invested.get(p.id) || 0) + Number(p.cash_balance || 0)
+    const name = p.owner_type === 'group' ? groupName.get(p.owner_id) : prof?.full_name
     return {
-      name: (p.owner_type === 'group' ? groupName.get(p.owner_id) : prof?.full_name) || 'Investor',
+      // Sign-up falls back to the email address as the name; never publish it.
+      name: name && !name.includes('@') ? name : 'Investor',
       score: start > 0 ? Math.round((total - start) / start * 10000) / 100 : 0,
       username: prof?.is_public ? prof.username || null : null
     }

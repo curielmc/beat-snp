@@ -56,4 +56,7 @@ test('the signed-out leaderboard carries names and scores only', () => {
     { name: 'Ann', score: 10, username: null },
     { name: 'Bo', score: 0, username: 'bo' }
   ])
+  const [row] = scoreRows([{ id: 'p', owner_type: 'user', owner_id: 'u', cash_balance: 1, starting_cash: 1 }],
+    [], [{ id: 'u', full_name: 'kid@school.edu' }], [], {})
+  assert.equal(row.name, 'Investor')
 })
